@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Keep in step with the versions named in README.md.
+  PANDOC_VERSION: "3.14"
+  TYPST_VERSION: "0.15.1"
+  TYPESETTER_FONT_DIR: ${{ github.workspace }}/.fonts
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install poppler and graphviz
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils graphviz
+
+      - name: Install pandoc and typst
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$PANDOC_VERSION" -R jgm/pandoc -p "pandoc-$PANDOC_VERSION-1-amd64.deb" -D "$RUNNER_TEMP"
+          sudo dpkg -i "$RUNNER_TEMP/pandoc-$PANDOC_VERSION-1-amd64.deb"
+          gh release download "v$TYPST_VERSION" -R typst/typst -p "typst-x86_64-unknown-linux-musl.tar.xz" -D "$RUNNER_TEMP"
+          tar -xJf "$RUNNER_TEMP/typst-x86_64-unknown-linux-musl.tar.xz" -C "$RUNNER_TEMP"
+          sudo install "$RUNNER_TEMP/typst-x86_64-unknown-linux-musl/typst" /usr/local/bin/typst
+          pandoc --version | head -1
+          typst --version
+
+      - name: Rust toolchain
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup component add clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Cache bundled fonts
+        uses: actions/cache@v4
+        with:
+          path: .fonts
+          key: fonts-${{ hashFiles('src/fonts.rs') }}
+
+      - name: Build
+        run: cargo build --locked
+
+      - name: Install bundled fonts
+        run: cargo run --locked -- fonts install
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked

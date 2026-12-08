@@ -14,10 +14,10 @@ Built 2026-12-08: Rust CLI, Typst engine, pandoc front end, diagram blocks, bund
 
 - `src/lib.rs`: `render(markdown, resource_dir, options) -> Rendered`. The pipeline. No CLI or MCP concerns.
 - `src/sanitize.rs`: rewrites the pandoc JSON AST. All untrusted-input rules live here.
-- `src/diagrams.rs`: fenced diagram blocks (mermaid, dot, wavedrom, fretdrom, drumdrom) rendered by external CLIs. fretdrom and drumdrom live in `~/code/music-software/`; they are not on PATH, so set `TYPESETTER_FRETDROM` and `TYPESETTER_DRUMDROM` to their `bin/cli.js` when testing.
-- `src/styles.rs`: named styles (TOML). Built-ins in `assets/styles/`, user styles in `$XDG_CONFIG_HOME/typesetter/styles` (here `~/dotfiles/config/typesetter/styles`). Precedence: option, style, template default.
+- `src/diagrams.rs`: fenced diagram blocks (mermaid, dot, wavedrom, fretdrom, drumdrom) rendered by external CLIs. fretdrom (https://github.com/morganp/fretdrom) and drumdrom (https://github.com/morganp/drumdrom) are separate projects; when they are not on PATH, set `TYPESETTER_FRETDROM` and `TYPESETTER_DRUMDROM` to their `bin/cli.js` when testing.
+- `src/styles.rs`: named styles (TOML). Built-ins in `assets/styles/`, user styles in `$XDG_CONFIG_HOME/typesetter/styles`. Precedence: option, style, template default.
 - Components (`::: lead`, `cards`, `columns`, `callout`, `pullquote`, `pagebreak`) are rewritten in `src/sanitize.rs` into calls to `ts-*` functions in `assets/theme.typ`. Those calls are the only Typst the pipeline writes: escape every attribute with `typst_string`.
-- `src/fonts.rs`: bundled font manifest (URLs pinned to commits, SHA-256), install and lookup. Fonts live in `$XDG_DATA_HOME/typesetter/fonts`, which on this machine is `~/dotfiles/data/typesetter/fonts`.
+- `src/fonts.rs`: bundled font manifest (URLs pinned to commits, SHA-256), install and lookup. Fonts live in `$XDG_DATA_HOME/typesetter/fonts` (`typesetter fonts status` prints the resolved path).
 - `src/svg.rs`: rewrites `font-family` inside SVGs to bundled families.
 - `skill/SKILL.md`: the agent skill. After editing, copy it to `~/.claude/skills/typesetter/SKILL.md`.
 - Installed binary: `~/.local/bin/typesetter` (`cargo install --path . --root ~/.local`). Reinstall after changes or agents keep using the old build.
@@ -28,6 +28,7 @@ Built 2026-12-08: Rust CLI, Typst engine, pandoc front end, diagram blocks, bund
 - `tests/mcp.rs`: drives the server with raw JSON-RPC.
 - `assets/theme.typ`, `assets/template.typ`: compiled into the binary.
 - `tests/render.rs`: end to end tests. Need pandoc, typst and poppler on PATH.
+- CI: `.github/workflows/ci.yml` builds, lints and tests on Linux with pinned pandoc and typst. Bump the versions there when the README's change.
 - Run `cargo test` after any change. Look at rendered pages (`pdftoppm -png -r 50`) after theme changes; tests do not check layout.
 
 ## Goals
@@ -57,10 +58,10 @@ Built 2026-12-08: Rust CLI, Typst engine, pandoc front end, diagram blocks, bund
 
 ## Environment notes
 
-- Machine: macOS, arm64. Available: node, python3, cargo.
+- Developed on macOS arm64. CI runs on Linux x86_64.
 - Installed via Homebrew on 2026-12-08 for research: typst 0.15.1, pandoc 3.14, tectonic 0.17.0, weasyprint 70.0. Chrome is in /Applications. Note required installs in README.
 - `scratch/<engine>/` holds evaluator output: themes, safety probes, scripts. Reuse `scratch/typst/style/` as the starting theme.
-- Not a git repository yet. Run `git init` before first real code.
+- Repository: https://github.com/morganp/typesetter
 
 ## Research method
 
