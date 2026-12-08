@@ -4,10 +4,10 @@ PDF generation utility for other agents. An agent sends markdown (or a suggested
 
 ## Status
 
-Built 2026-12-08: Rust CLI, Typst engine, pandoc front end, diagram blocks, bundled fonts, agent skill. Tests pass. Latest tag `v0.3.0`.
+Built 2026-12-08: Rust CLI, Typst engine, pandoc front end, diagram blocks, bundled fonts, agent skill. Tests pass. Latest tag `v0.4.0`. MCP server registered with Claude Code at user scope.
 
 - Evidence: `docs/research.md`. Decisions: `docs/decisions.md`. Plan: `todo.md`. Usage: `README.md`.
-- Next: stdio MCP server (v0.4), then the MCP server moves to the PVE host (v0.5, no shared filesystem with callers).
+- Next: the MCP server moves to the PVE host (v0.5, no shared filesystem with callers).
 - The "Open decisions" list below is the original brief. `docs/decisions.md` supersedes it.
 
 ## Code map
@@ -22,6 +22,8 @@ Built 2026-12-08: Rust CLI, Typst engine, pandoc front end, diagram blocks, bund
 - `src/options.rs`: `Options`, validation, mapping to `typst --input` values.
 - `src/process.rs`: subprocess runner with timeout.
 - `src/main.rs`: clap CLI. Thin.
+- `src/mcp.rs`: MCP stdio server (`typesetter mcp`), one tool `render_pdf`, built on `rmcp`. Part of the binary, not the library. Never print to stdout there: stdout is the protocol.
+- `tests/mcp.rs`: drives the server with raw JSON-RPC.
 - `assets/theme.typ`, `assets/template.typ`: compiled into the binary.
 - `tests/render.rs`: end to end tests. Need pandoc, typst and poppler on PATH.
 - Run `cargo test` after any change. Look at rendered pages (`pdftoppm -png -r 50`) after theme changes; tests do not check layout.

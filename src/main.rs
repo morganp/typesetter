@@ -1,3 +1,5 @@
+mod mcp;
+
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
 use std::io::Read;
@@ -16,6 +18,8 @@ struct Cli {
 enum Cmd {
     /// Render a markdown file to PDF and print a JSON result on stdout.
     Render(Box<RenderArgs>),
+    /// Run as an MCP server on stdin and stdout, offering the `render_pdf` tool.
+    Mcp,
     /// Manage the bundled fonts (about 42 MB, downloaded once).
     Fonts {
         #[command(subcommand)]
@@ -122,6 +126,7 @@ fn main() {
     let result = match cli.command {
         Cmd::Render(args) => render(*args),
         Cmd::Fonts { action } => fonts(action),
+        Cmd::Mcp => mcp::serve(),
     };
     if let Err(err) = result {
         eprintln!("error: {err:#}");

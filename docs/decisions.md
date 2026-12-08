@@ -96,6 +96,18 @@ Requested by the user on 2026-12-08: mermaid, dot, wavedrom, fretdrom and drumdr
 - Graphviz restricted mode (`SERVER_NAME`, `GV_FILE_PATH`) is not usable: Graphviz 16 exits when `GV_FILE_PATH` is set. File references are caught by refusing SVG output that contains `<image>`.
 - Cost: Mermaid needs node and a headless Chrome. That is the dependency this project rejected as its main engine, now present as an optional extra. It goes to the PVE host only if Mermaid is wanted there.
 
+## D11. MCP server built on the official Rust SDK
+
+Built 2026-12-08 as `typesetter mcp`.
+
+- SDK: `rmcp` 3.12, stdio transport. Chosen over a hand-written JSON-RPC loop because the PVE move (D9) needs streamable HTTP and auth, which the SDK has.
+- One tool, `render_pdf`. Arguments mirror the CLI. Markdown comes by absolute path or inline.
+- The result is JSON text plus the same object as structured content. No PDF bytes and no resource link: Claude Code was verified to pass the JSON through and read `path`.
+- Failures are tool results with `isError`, not protocol errors, so the model can read the reason and retry.
+- The MCP code is in the binary (`src/mcp.rs`), not the library. The core still knows nothing about MCP.
+- Cost: tokio and the SDK roughly double the dependency count. The CLI path does not start a runtime.
+- Not for network exposure as built: path arguments let a caller read any markdown file and write anywhere the user can. D9 needs a wrapper without path arguments.
+
 ## Open questions
 
 1. Hosting details for D9: transport, auth, how PDFs get back to the caller.

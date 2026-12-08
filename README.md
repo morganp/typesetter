@@ -34,6 +34,35 @@ cat notes.md | typesetter render - -o notes.pdf
 - On success the JSON result is the only thing on stdout. On failure the exit code is 1 and the error is on stderr.
 - `warnings` lists things that did not stop the render: skipped images, dropped raw HTML, Typst warnings. Check it.
 
+### MCP server
+
+`typesetter mcp` serves the Model Context Protocol on stdin and stdout, with one tool, `render_pdf`. It takes the same options as the CLI.
+
+Register it with Claude Code for every project on this machine:
+
+```bash
+claude mcp add --scope user typesetter \
+  --env TYPESETTER_FRETDROM=$HOME/code/music-software/fretdrom/bin/cli.js \
+  --env TYPESETTER_DRUMDROM=$HOME/code/music-software/drumdrom/bin/cli.js \
+  -- ~/.local/bin/typesetter mcp
+```
+
+The `--env` lines are only needed for diagram tools that are not on PATH.
+
+| Argument | Meaning |
+|---|---|
+| `markdown_path` | Absolute path of the markdown file. Give this or `markdown` |
+| `markdown` | Markdown text, inline |
+| `output_path` | Absolute path for the PDF |
+| `resource_dir` | Absolute path of the directory images load from |
+| the rest | `template`, `page`, `landscape`, `margin`, `font`, `mono_font`, `font_size`, `accent`, `toc`, `numbered`, `title`, `author`, `date`, `header`, `footer`, `diagrams`, `system_fonts` |
+
+- The result is the same JSON as the CLI (`path`, `pages`, `bytes`, `warnings`), as text and as structured content. The PDF itself is not sent back: the caller reads it from `path`.
+- Without `output_path`, the PDF goes beside `markdown_path`. For inline markdown it goes to `$TYPESETTER_OUTPUT_DIR`, else `~/Documents/typesetter/`, named from the title plus a short content hash.
+- Paths must be absolute, since the server's working directory is whatever the client started it in.
+- A failed render comes back as a tool error with the reason. The server keeps running.
+- This server assumes it shares a filesystem with its caller. It reads and writes any path the user can. Do not expose it over a network as it is.
+
 ### Options
 
 | Flag | Meaning | Default |
@@ -114,7 +143,7 @@ Markdown is treated as untrusted.
 - Each render compiles in its own temporary directory, which is the only place Typst may read.
 - Input is capped at 5 MB and each subprocess has a timeout.
 
-## Known limits (0.3.0)
+## Known limits (0.4.0)
 
 - Identical output across machines is by design (fixed fonts) but has only been run on macOS so far.
 - Diagram tools lay out labels using their own fonts, then the text is set in the bundled font, so a label can sit slightly off centre or run close to its box.

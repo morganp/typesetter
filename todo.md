@@ -49,13 +49,16 @@ Plan follows `docs/decisions.md` (proposed 2026-12-08, awaiting confirmation).
 - [ ] Vendored `mitex` package if pandoc math output falls short
 - [ ] Rerun timings on a quiet machine; update `docs/research.md`
 
-## v0.4.0: MCP
-- [ ] `typesetter mcp` stdio server, one tool `render_pdf`
-- [ ] Register at user scope; test from a subagent in another project
-- [ ] Check how Claude Code handles the returned path versus a resource link
+## v0.4.0: MCP (tagged)
+- [x] `typesetter mcp` stdio server, one tool `render_pdf`
+- [x] Protocol tests in `tests/mcp.rs`
+- [x] Called from a headless Claude Code client with `--mcp-config`: tool found, PDF rendered, JSON result read back
+- [x] Registered at user scope (`claude mcp add --scope user`, see README)
+- [ ] Decide whether skill and MCP server should both be active; they overlap
 
 ## v0.5.0: MCP on the PVE host
-- [ ] HTTP transport and auth
+- [ ] HTTP transport and auth (rmcp streamable HTTP)
+- [ ] Hosted tool variant without path arguments
 - [ ] Inline markdown in, PDF bytes or URL out (no shared filesystem)
 - [ ] Decide how callers supply images
 - [ ] Linux build, container or VM with pandoc, typst and bundled fonts
