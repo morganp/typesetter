@@ -1,0 +1,91 @@
+# Decisions
+
+Date: 2026-12-08. Evidence is in `research.md`.
+
+Status: D1 (Typst) and D3 (Rust) confirmed by the user on 2026-12-08. v0.1 is built on D2, D5, D6, D7 as written, with the changes noted under "As built in v0.1". The rest is still proposed.
+
+## D1. Engine: Typst
+
+Typst is the only candidate that is fast as a one-shot process, small, has real math, and can be locked down with flags that were verified to work.
+
+- WeasyPrint is the runner-up. It wins on CSS overrides, but it is 3x or more slower, has no usable math without a workaround, and carries 450 MB of native dependencies.
+- Headless Chrome is rejected: fast only as a warm server, largest footprint, largest attack surface, no page-foot footnotes or TOC page numbers.
+- Pandoc + Tectonic is rejected: slowest, silent glyph loss, and file access could not be blocked without an OS sandbox.
+
+Consequence: callers cannot pass raw CSS. Styling goes through structured options (D5).
+
+## D2. Markdown front end: pandoc first, native later
+
+- v0.1 uses the verified route: `pandoc -f gfm+tex_math_dollars+definition_lists+yaml_metadata_block -t typst --columns=10000`, then a separate `typst compile`. Never `--pdf-engine=typst`, which fetched remote images.
+- The front end sits behind an interface so it can be replaced.
+- Later option: a native Rust parser (comrak) emitting Typst markup, with the `typst` crate embedded. That gives one binary with no pandoc and no raw passthrough by construction. It is untested, so it is a spike, not a commitment.
+
+## D3. Language: Rust
+
+- One installed binary (`cargo install --path .`) that any agent can call. No virtualenv or `node_modules` to manage. Python packaging tools (uv, pipx) are not installed on this machine.
+- It is the only language that can embed Typst directly later (D2).
+- The Rust MCP SDK is Tier 1.
+- Cost: slower to write than Python for what is, in v0.1, a subprocess orchestrator.
+
+## D4. Interface: CLI core, then skill, then stdio MCP
+
+1. CLI: `typesetter render <input.md> -o <out.pdf> [options]`. Markdown in by path (or stdin), PDF out by path, JSON result on stdout.
+2. Personal skill in `~/.claude/skills/typesetter/` that tells agents how to call the CLI. Reaches every Claude Code project and subagent on this machine.
+3. Stdio MCP server (`typesetter mcp`) over the same core, registered at user scope. One tool, `render_pdf`, taking a markdown path or inline text plus options and returning the PDF path.
+4. Remote HTTPS MCP server only if claude.ai or cloud callers are needed. Out of scope for now.
+
+## D5. Rendering hints: structured options, no raw passthrough
+
+Options object (CLI flags, or a JSON file, or MCP tool arguments):
+
+- `template`: named theme (`report`, `article`, `memo`, `plain`).
+- `page`: `a4` or `letter`; `landscape`; `margin`.
+- `font`, `mono_font`, `font_size`, `accent` colour.
+- `title`, `author`, `date`: override front matter.
+- `toc`, `numbered_headings`.
+- `header`, `footer`: text with `{page}`, `{pages}`, `{title}`, `{date}` placeholders.
+
+Raw Typst from callers is not accepted: it can read any file in the job root and import packages. A trusted `--template-file` flag can exist on the CLI for the user's own themes.
+
+## D6. Output delivery: path on the shared filesystem
+
+- The caller names the output path, or the tool writes to `~/Documents/typesetter/<date>-<slug>.pdf` and returns that path.
+- JSON result: `{path, pages, bytes, warnings}`. Warnings include missing images and missing glyphs.
+
+## D7. Safety rules
+
+- Each job compiles in a fresh temporary root. Only the markdown and its allowlisted images are copied in, with realpath checks.
+- gfm reader, so raw Typst and raw TeX blocks are not executed.
+- Remote images are refused by default. A missing or refused image becomes a placeholder and a warning, not a failed render.
+- Typst packages come only from a vendored cache.
+- Limits: input size cap and a compile timeout.
+
+## D8. Determinism and fonts
+
+- Pin the creation timestamp (`SOURCE_DATE_EPOCH`, defaulting to 0 unless a date is given).
+- Bundle a font set with an explicit fallback list (Latin, CJK, symbols, emoji) and pass `--ignore-system-fonts`, so output matches across machines. Font choice and size budget are open.
+
+## D9. MCP server will move to the PVE host
+
+Stated by the user on 2026-12-08: the MCP server is checked locally first, then moved to the Proxmox (PVE) host.
+
+Consequences for the design:
+
+- The server and its callers will not share a filesystem. Path in, path out only works locally. The hosted server must take markdown inline and return the PDF as bytes, a resource, or a fetchable URL. The core already works on strings and bytes (`render(&str, Option<&Path>, &Options) -> Rendered`), so only the wrapper changes.
+- Images: callers cannot point at local files. Options are inline data URIs, an upload step, or an allowlisted fetch. Undecided.
+- Transport becomes HTTP rather than stdio, with authentication.
+- The host is Linux. Fonts must be bundled (D8) before the move, or output will differ from macOS. The non-macOS fallback list currently names Noto fonts that must be installed there.
+- pandoc and typst must be installed in the container or VM.
+
+## As built in v0.1
+
+- D6: no default output directory. Output defaults to the input path with a `.pdf` extension; `-o` is required with stdin.
+- D5: templates are `report` and `plain`. No `--template-file` yet.
+- D7: raw HTML keeps its text (tags stripped) rather than being dropped whole, with a warning. `<br>` becomes a line break.
+- D8: determinism comes from omitting the PDF creation date (`set document(date: none)`), not a pinned timestamp. Fonts are not bundled yet.
+- Pandoc runs twice (markdown to JSON AST, AST to Typst) so that Rust can sanitise the AST in between.
+
+## Open questions
+
+1. Font bundle: full Noto CJK is large. Decide between bundling it and falling back to system fonts for CJK.
+2. Hosting details for D9: transport, auth, how PDFs get back to the caller.

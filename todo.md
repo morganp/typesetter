@@ -1,0 +1,58 @@
+# Todo
+
+Plan follows `docs/decisions.md` (proposed 2026-12-08, awaiting confirmation).
+
+## Research (done)
+- [x] Build fixture markdown set in `fixtures/`
+- [x] Install and trial candidate engines (typst, pandoc+tectonic, weasyprint, headless chromium)
+- [x] Compare engines; write `docs/research.md`
+- [x] Research interface options (CLI, skill, MCP)
+- [x] Propose engine, language, interface, hints schema in `docs/decisions.md`
+
+## Decided
+- [x] Rust and Typst (user, 2026-12-08)
+- [x] MCP server to move to the PVE host after local checks (see D9 in `docs/decisions.md`)
+- [ ] Font bundle scope (CJK bundled or system fallback)
+
+## v0.1.0: CLI renders markdown to PDF (tagged)
+- [x] `git init`, `.gitignore`, cargo project
+- [x] Core: options, job temp root, pandoc (gfm reader) to AST, sanitise, AST to Typst, `typst compile`
+- [x] Themes `report` and `plain` (breakable tables, fallback fonts, code wrap)
+- [x] Options: page size, landscape, margins, fonts, accent, toc, numbering, title block, header/footer
+- [x] CLI `typesetter render`, JSON result `{path, pages, bytes, warnings}`
+- [x] Images: allowlist copy into job root, placeholder and warning on missing, outside or remote
+- [x] Input size cap and subprocess timeout
+- [x] Tests on the five fixtures: page count, extracted text, identical bytes across two runs
+- [x] Safety test: path escape, symlink, remote image, raw Typst, raw HTML
+- [x] README
+- [x] Commit and tag `v0.1.0`
+- [ ] `cargo install --path .`
+
+## v0.2.0: usable by other agents
+- [ ] Personal skill `~/.claude/skills/typesetter/SKILL.md`
+- [ ] Themes: `article`, `memo`; trusted `--template-file`
+- [ ] Report missing glyphs as warnings
+- [ ] Better column widths for wide tables
+- [ ] Bundled fonts and `--ignore-system-fonts` (needed before the PVE move)
+- [ ] Vendored `mitex` package if pandoc math output falls short
+- [ ] Rerun timings on a quiet machine; update `docs/research.md`
+
+## v0.3.0: MCP
+- [ ] `typesetter mcp` stdio server, one tool `render_pdf`
+- [ ] Register at user scope; test from a subagent in another project
+- [ ] Check how Claude Code handles the returned path versus a resource link
+
+## v0.4.0: MCP on the PVE host
+- [ ] HTTP transport and auth
+- [ ] Inline markdown in, PDF bytes or URL out (no shared filesystem)
+- [ ] Decide how callers supply images
+- [ ] Linux build, container or VM with pandoc, typst and bundled fonts
+
+## Later
+- [ ] Spike: comrak to Typst markup, embedded `typst` crate, drop pandoc
+
+- [ ] WeasyPrint as second engine, only if CSS overrides are needed
+
+## Housekeeping
+- [ ] `scratch/` holds evaluator output, including a Python venv and `node_modules`; delete once themes and probes are copied out
+- [ ] Uninstall unused Homebrew packages if the engine choice stands: `tectonic`, `weasyprint`
