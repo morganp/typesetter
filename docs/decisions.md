@@ -108,6 +108,19 @@ Built 2026-12-08 as `typesetter mcp`.
 - Cost: tokio and the SDK roughly double the dependency count. The CLI path does not start a runtime.
 - Not for network exposure as built: path arguments let a caller read any markdown file and write anywhere the user can. D9 needs a wrapper without path arguments.
 
+## D12. Design: named styles and markdown components, Typst only
+
+Asked for: beautiful layouts, good colour and font choices, defined once and reused. Fast render. Plain documents in, something good looking out.
+
+- **One engine.** No second HTML/CSS engine. Design quality comes from a designed Typst template (`modern`), not from caller CSS. Keeps D5: callers send data, never code.
+- **Styles are the unit of reuse.** A style is a TOML file: template, four colours (ink, accent, accent2, paper), three fonts (body, heading, mono), page and layout defaults. Unknown keys are rejected. Six are built in. A user's own live in `$XDG_CONFIG_HOME/typesetter/styles` and are picked up by file name.
+- **Precedence:** explicit option, then style, then template default. The caller's style beats one named in the document.
+- **Documents can name a style, not a file.** `style:` in front matter is checked as a bare name. A bad name is a warning, not an error. `--style path.toml` is a caller-only route.
+- **Components are fenced divs.** `::: lead`, `::: cards`, `:::: columns`, `::: callout`, `::: pullquote`, `::: pagebreak`, plus GitHub alerts. The sanitiser turns each into a call to a theme function. These calls are the only Typst the pipeline writes itself; attribute text goes in as an escaped string literal. Tested with injection probes.
+- **Fonts:** seven open licence families added as variable fonts from a pinned google/fonts commit. Typst 0.15 reads variable fonts.
+- **Speed:** styles and components add no subprocess. A three page styled report renders in about 0.3 s here.
+- **AI is not in the render path.** The calling agent is already a model and the skill tells it how to structure content. A built-in Claude call, if added, is a separate optional command that outputs markdown, so the fast path stays fast and deterministic.
+
 ## Open questions
 
 1. Hosting details for D9: transport, auth, how PDFs get back to the caller.

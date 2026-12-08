@@ -1,0 +1,20 @@
+description = "Classic book page. Oxblood accents, a text serif, numbered sections. Papers, essays, formal reports."
+template = "report"
+
+[colors]
+accent = "#7a1f2b"
+
+[fonts]
+heading = "Source Serif 4"
+body = "Source Serif 4"
+mono = "DejaVu Sans Mono"
+
+[page]
+margin = "26mm"
+
+[text]
+size = 10.5
+
+[layout]
+numbered = true
+footer = "{page}"

@@ -28,6 +28,8 @@ enum TemplateArg {
     Report,
     /// Black and white, no running header.
     Plain,
+    /// Designed layout: display headings, dark table headers, full page cover.
+    Modern,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -51,7 +53,12 @@ struct RenderArgs {
     /// directory of `markdown_path`. With inline markdown and no directory,
     /// images are not loaded.
     resource_dir: Option<String>,
-    /// Look of the document. Default: report.
+    /// A named style that sets template, colours, fonts and layout in one go:
+    /// aurora, ember, slate, plex (designed, modern layout), journal (classic
+    /// serif) or mono (black and white), or one of the user's own. This is the
+    /// simplest way to get a good looking document. Other arguments override it.
+    style: Option<String>,
+    /// Layout: report (default), plain or modern.
     template: Option<TemplateArg>,
     /// Paper size. Default: a4.
     page: Option<PageArg>,
@@ -59,15 +66,24 @@ struct RenderArgs {
     landscape: Option<bool>,
     /// Page margin with a unit, for example 20mm, 2cm, 1in or 72pt.
     margin: Option<String>,
-    /// Body font: Libertinus Serif (default), Noto Sans or New Computer Modern.
-    /// Any other family also needs `system_fonts`.
+    /// Body font. Bundled: Libertinus Serif, Source Serif 4, Inter, IBM Plex
+    /// Sans, Noto Sans, New Computer Modern. Any other family also needs
+    /// `system_fonts`.
     font: Option<String>,
+    /// Heading font. Bundled display choices: Fraunces, DM Serif Display, Space Grotesk.
+    heading_font: Option<String>,
     /// Code font. Default: DejaVu Sans Mono.
     mono_font: Option<String>,
     /// Body font size in points. Default: 10.5.
     font_size: Option<f64>,
-    /// Heading and link colour as #rrggbb.
+    /// Main colour as #rrggbb: headings, links, rules.
     accent: Option<String>,
+    /// Highlight colour as #rrggbb.
+    accent2: Option<String>,
+    /// Add a cover page. Needs a title.
+    cover: Option<bool>,
+    /// Subtitle, overriding the YAML front matter.
+    subtitle: Option<String>,
     /// Add a table of contents.
     toc: Option<bool>,
     /// Number the headings.
@@ -100,7 +116,10 @@ impl Server {
     /// date), footnotes, definition lists, task lists and LaTeX math in
     /// $inline$ and $$display$$ form. Fenced code blocks tagged mermaid, dot,
     /// graphviz, wavedrom, fretdrom or drumdrom are drawn as diagrams. Raw
-    /// HTML is not rendered. Images load only from the resource directory,
+    /// HTML is not rendered. Blocks fenced with `:::` add layout: `::: lead`,
+    /// `::: cards` (a list of **figure** label items), `::: columns` holding
+    /// `::: column` blocks, `::: {.callout title="..."}`, `::: pullquote` and
+    /// `::: pagebreak`. GitHub alerts (`> [!NOTE]`) work too. Images load only from the resource directory,
     /// by relative path; URLs and paths outside it are refused.
     ///
     /// Returns JSON: `path` (absolute PDF path), `pages`, `bytes` and
@@ -200,23 +219,29 @@ fn render(args: RenderArgs) -> Result<serde_json::Value> {
 
     let defaults = Options::default();
     let opts = Options {
-        template: match args.template {
-            Some(TemplateArg::Plain) => Template::Plain,
-            _ => Template::Report,
-        },
-        page: match args.page {
-            Some(PageArg::Letter) => PageSize::Letter,
-            _ => PageSize::A4,
-        },
-        landscape: args.landscape.unwrap_or(false),
+        style: args.style,
+        template: args.template.map(|t| match t {
+            TemplateArg::Report => Template::Report,
+            TemplateArg::Plain => Template::Plain,
+            TemplateArg::Modern => Template::Modern,
+        }),
+        page: args.page.map(|p| match p {
+            PageArg::A4 => PageSize::A4,
+            PageArg::Letter => PageSize::Letter,
+        }),
+        landscape: args.landscape,
         margin: args.margin,
         font: args.font,
+        heading_font: args.heading_font,
         mono_font: args.mono_font,
         font_size: args.font_size,
         accent: args.accent,
-        toc: args.toc.unwrap_or(false),
-        numbered: args.numbered.unwrap_or(false),
+        accent2: args.accent2,
+        toc: args.toc,
+        numbered: args.numbered,
+        cover: args.cover,
         title: args.title,
+        subtitle: args.subtitle,
         author: args.author,
         date: args.date,
         header: args.header,

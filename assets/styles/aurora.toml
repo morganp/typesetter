@@ -1,0 +1,16 @@
+description = "Purple and amber on warm cream. Display serif headings over a clean sans. Reports and briefs."
+template = "modern"
+
+[colors]
+ink = "#1d2433"
+accent = "#5b3fa8"
+accent2 = "#e08a2c"
+paper = "#f5f2ec"
+
+[fonts]
+heading = "Fraunces"
+body = "Inter"
+mono = "JetBrains Mono"
+
+[text]
+size = 9.5

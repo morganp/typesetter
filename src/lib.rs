@@ -11,6 +11,7 @@ pub mod fonts;
 mod options;
 mod process;
 mod sanitize;
+pub mod styles;
 mod svg;
 
 pub use options::{Options, PageSize, Template};
@@ -25,7 +26,8 @@ const TEMPLATE: &str = include_str!("../assets/template.typ");
 /// Pandoc reader. `gfm` rather than `markdown`: no raw TeX, no raw attribute
 /// blocks, no citation syntax, so `C:\path` and `@name` survive and callers
 /// cannot pass Typst code through.
-const READER: &str = "gfm+tex_math_dollars+definition_lists+yaml_metadata_block+smart";
+const READER: &str =
+    "gfm+tex_math_dollars+definition_lists+yaml_metadata_block+smart+fenced_divs+attributes+alerts";
 
 /// A finished render.
 #[derive(Debug)]
@@ -57,6 +59,42 @@ pub fn render(markdown: &str, resource_dir: Option<&Path>, opts: &Options) -> Re
     let root = job.path();
     let mut warnings = Vec::new();
 
+    // 1. Markdown to pandoc JSON AST. Pandoc reads stdin only.
+    let ast = process::run(
+        Command::new("pandoc").args(["--sandbox", "-f", READER, "-t", "json"]),
+        markdown.as_bytes(),
+        opts.timeout,
+    )
+    .context("pandoc (markdown to AST)")?;
+    let mut ast: serde_json::Value =
+        serde_json::from_slice(&ast.stdout).context("parsing pandoc AST")?;
+
+    // Settle the look: explicit options, then the style, then template defaults.
+    // The caller's style wins over one named in the document. A document can
+    // only name a style, never point at a file.
+    let (doc_style, doc_cover) = sanitize::front_matter(&ast);
+    let mut opts = opts.clone();
+    let style = match (&opts.style_file, &opts.style, doc_style) {
+        (Some(path), _, _) => Some(styles::load_file(path)?),
+        (None, Some(name), _) => Some(styles::load(name)?),
+        (None, None, Some(name)) => match styles::load(&name) {
+            Ok(style) => Some(style),
+            Err(err) => {
+                warnings.push(format!("front matter style ignored: {err:#}"));
+                None
+            }
+        },
+        (None, None, None) => None,
+    };
+    if opts.cover.is_none() {
+        opts.cover = doc_cover;
+    }
+    if let Some(style) = style {
+        style.apply(&mut opts)?;
+        opts.validate()?;
+    }
+    let opts = &opts;
+
     // Bundled fonts make output the same on every machine. Without them the
     // render still works, on whatever fonts this machine has.
     let font_dir = opts.font_dir.clone().or_else(fonts::default_dir);
@@ -69,19 +107,9 @@ pub fn render(markdown: &str, resource_dir: Option<&Path>, opts: &Options) -> Re
         );
     }
 
-    // 1. Markdown to pandoc JSON AST. Pandoc reads stdin only.
-    let ast = process::run(
-        Command::new("pandoc").args(["--sandbox", "-f", READER, "-t", "json"]),
-        markdown.as_bytes(),
-        opts.timeout,
-    )
-    .context("pandoc (markdown to AST)")?;
-    let mut ast: serde_json::Value =
-        serde_json::from_slice(&ast.stdout).context("parsing pandoc AST")?;
-
     // 2. Sanitise: copy allowed images into the job root, drop raw nodes,
     //    apply title/author/date overrides.
-    sanitize::apply(&mut ast, resource_dir, root, opts, &mut warnings)?;
+    let cover_image = sanitize::apply(&mut ast, resource_dir, root, opts, &mut warnings)?;
 
     // SVG images and diagrams name fonts that are not in the bundled set.
     if bundled.is_some() && !opts.system_fonts {
@@ -132,6 +160,9 @@ pub fn render(markdown: &str, resource_dir: Option<&Path>, opts: &Options) -> Re
     for (key, value) in opts.typst_inputs(bundled.is_some()) {
         cmd.arg("--input").arg(format!("{key}={value}"));
     }
+    if let Some(path) = &cover_image {
+        cmd.arg("--input").arg(format!("cover-image={path}"));
+    }
     cmd.arg(root.join("main.typ")).arg(root.join("out.pdf"));
     let out = process::run(&mut cmd, b"", opts.timeout).context("typst compile")?;
     for line in String::from_utf8_lossy(&out.stderr).lines() {
@@ -139,8 +170,7 @@ pub fn render(markdown: &str, resource_dir: Option<&Path>, opts: &Options) -> Re
             let mut msg = line[pos + "warning: ".len()..].to_string();
             if msg.starts_with("unknown font family") && bundled.is_some() && !opts.system_fonts {
                 msg.push_str(
-                    " (not in the bundled set: Libertinus Serif, Noto Sans, New Computer Modern, \
-                     DejaVu Sans Mono. Pass --system-fonts to use a font installed on this machine)",
+                    " (not in the bundled set, see `typesetter fonts status`. Pass --system-fonts to use a font installed on this machine)",
                 );
             }
             if !warnings.contains(&msg) {

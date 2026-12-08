@@ -63,23 +63,93 @@ The `--env` lines are only needed for diagram tools that are not on PATH.
 - A failed render comes back as a tool error with the reason. The server keeps running.
 - This server assumes it shares a filesystem with its caller. It reads and writes any path the user can. Do not expose it over a network as it is.
 
+### Styles
+
+A style sets layout, colours and fonts in one word:
+
+```bash
+typesetter render report.md --style aurora
+typesetter styles list            # names and descriptions, as JSON
+typesetter styles show aurora     # the TOML behind it
+```
+
+Built in: `aurora`, `ember`, `slate`, `plex` (designed `modern` layout), `journal` (classic serif), `mono` (black and white). `examples/styled/` holds one document rendered in each.
+
+To define your own once and reuse it by name, save a file in the style directory (`typesetter styles list` prints it as `user_dir`):
+
+```bash
+typesetter styles show aurora > ~/.config/typesetter/styles/acme.toml   # then edit
+typesetter render report.md --style acme
+```
+
+```toml
+description = "Acme house style"
+template = "modern"            # report, plain or modern
+
+[colors]
+ink = "#1d2433"                # text
+accent = "#0a7f5a"             # headings, links, cover band
+accent2 = "#e08a2c"            # highlight
+paper = "#f3f6f4"              # tint behind cards, code and table rows
+
+[fonts]
+heading = "Space Grotesk"
+body = "Inter"
+mono = "JetBrains Mono"
+
+[page]
+size = "a4"                    # a4 or letter
+margin = "22mm"
+
+[text]
+size = 9.5
+
+[layout]
+toc = false
+numbered = false
+cover = true
+footer = "{page} / {pages}"
+```
+
+Every key is optional. A document can name its style in front matter (`style: acme`). Order of precedence: command line flag, then style, then template default. `--style ./file.toml` uses a file directly.
+
+### Layout blocks
+
+Fenced blocks add designed elements to plain markdown. See `examples/styled/report.md`.
+
+| Block | Result |
+|---|---|
+| `::: lead` | opening paragraph, set larger |
+| `::: cards` with a list of `**figure** label` items | row of metric cards |
+| `:::: columns` holding `::: column` blocks | side by side columns |
+| `::: {.callout kind="warning" title="..."}` | boxed note. Kinds: note, tip, important, warning, caution |
+| `> [!NOTE]` | GitHub alert, same as a callout |
+| `::: {.pullquote by="..."}` | large quotation with attribution |
+| `::: pagebreak` | new page |
+
+Front matter: `subtitle`, `cover: true`, `cover-image: path` (same image rules as the body), `style`.
+
 ### Options
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `--template report\|plain` | `report` has an accent colour and running header. `plain` is black and white | `report` |
+| `--style NAME\|FILE` | A whole look, see Styles | none |
+| `--template report\|plain\|modern` | `report` has an accent colour and running header. `plain` is black and white. `modern` is the designed layout | `report` |
+| `--cover` | Cover page. Needs a title | off |
 | `--page a4\|letter` | Paper size | `a4` |
 | `--landscape` | Landscape orientation | off |
 | `--margin 20mm` | Page margin: `mm`, `cm`, `in` or `pt` | about 22mm |
 | `--font NAME` | Body font family, see Fonts | Libertinus Serif |
+| `--heading-font NAME` | Heading font family | the body font, or the template's |
 | `--mono-font NAME` | Code font family | DejaVu Sans Mono |
 | `--system-fonts` | Also use fonts installed on this machine | off |
 | `--font-dir DIR` | Where the bundled fonts are | see Fonts |
 | `--font-size 11` | Body size in points | 10.5 |
-| `--accent '#1c6b72'` | Heading and link colour | teal |
+| `--accent '#1c6b72'` | Main colour: headings, links | teal |
+| `--accent2`, `--ink`, `--paper` | Highlight, text and tint colours | per template |
 | `--toc` | Table of contents | off |
 | `--numbered` | Numbered headings | off |
-| `--title`, `--author`, `--date` | Override YAML front matter | front matter |
+| `--title`, `--subtitle`, `--author`, `--date` | Override YAML front matter | front matter |
 | `--header`, `--footer` | Running text, see below | `{title} \| {date}`, `Page {page} of {pages}` |
 | `--resource-dir DIR` | Only directory images load from | the input file's directory |
 | `--timeout 60` | Seconds allowed per pandoc or typst run | 60 |
@@ -143,7 +213,7 @@ Markdown is treated as untrusted.
 - Each render compiles in its own temporary directory, which is the only place Typst may read.
 - Input is capped at 5 MB and each subprocess has a timeout.
 
-## Known limits (0.4.0)
+## Known limits
 
 - Identical output across machines is by design (fixed fonts) but has only been run on macOS so far.
 - Diagram tools lay out labels using their own fonts, then the text is set in the bundled font, so a label can sit slightly off centre or run close to its box.

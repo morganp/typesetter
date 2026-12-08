@@ -56,13 +56,28 @@ Plan follows `docs/decisions.md` (proposed 2026-12-08, awaiting confirmation).
 - [x] Registered at user scope (`claude mcp add --scope user`, see README)
 - [ ] Decide whether skill and MCP server should both be active; they overlap
 
-## v0.5.0: MCP on the PVE host
+## v0.6.0: MCP on the PVE host
 - [ ] HTTP transport and auth (rmcp streamable HTTP)
 - [ ] Hosted tool variant without path arguments
 - [ ] Inline markdown in, PDF bytes or URL out (no shared filesystem)
 - [ ] Decide how callers supply images
 - [ ] Linux build, container or VM with pandoc, typst and bundled fonts
 - [ ] Diagram tools on the host: graphviz, node, wavedrom-cli, fretdrom, drumdrom, and mmdc with a headless Chrome
+
+## v0.5.0: styled documents (tagged)
+- [x] Direction: Typst only. Designed template, markdown components, named styles (D12)
+- [x] `modern` template: display headings, dark table headers, page number chip, full page cover
+- [x] Components from fenced divs: lead, cards, columns, callout (and GitHub alerts), pullquote, pagebreak
+- [x] Cover page from front matter (`cover`, `subtitle`, `cover-image`)
+- [x] Styles: TOML files selected by name, six built in, user directory, `typesetter styles list|show`
+- [x] Design fonts in the bundled set: Inter, Source Serif 4, Fraunces, IBM Plex Sans, Space Grotesk, JetBrains Mono, DM Serif Display
+- [x] Design guidance in the skill: which style, which block, when to use a cover
+- [x] Task lists no longer show a bullet beside the checkbox
+- [x] Commit and tag `v0.5.0`
+- [ ] `--preview` contact sheet PNG so an agent can review layout in one image
+- [ ] Optional AI design pass (`typesetter design in.md -o out.md`): Claude restructures plain text into markdown with components. Separate step so render stays fast. Needed mainly for hosted, non-agent callers
+- [ ] Style from an art skill aesthetic file (palette to TOML), so documents and generated images share a brand
+- [ ] More components as needs appear: timeline, stat table, sidebar
 
 ## Later
 - [ ] Spike: comrak to Typst markup, embedded `typst` crate, drop pandoc

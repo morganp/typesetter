@@ -1,0 +1,13 @@
+description = "Black and white, one sans family, no colour. Prints cleanly on any printer."
+template = "plain"
+
+[fonts]
+heading = "Inter"
+body = "Inter"
+mono = "JetBrains Mono"
+
+[text]
+size = 10
+
+[layout]
+footer = "{page} / {pages}"

@@ -1,0 +1,19 @@
+description = "Engineering blue with a single typeface family. Specs, design documents, runbooks."
+template = "modern"
+
+[colors]
+ink = "#161616"
+accent = "#0f62fe"
+accent2 = "#0f62fe"
+paper = "#f2f4f8"
+
+[fonts]
+heading = "IBM Plex Sans"
+body = "IBM Plex Sans"
+mono = "JetBrains Mono"
+
+[text]
+size = 9.5
+
+[layout]
+numbered = true

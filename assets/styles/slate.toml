@@ -1,0 +1,16 @@
+description = "Dark slate with teal and amber. Geometric headings. Product updates, technical summaries, dashboards."
+template = "modern"
+
+[colors]
+ink = "#0f172a"
+accent = "#0e7490"
+accent2 = "#f59e0b"
+paper = "#eef2f6"
+
+[fonts]
+heading = "Space Grotesk"
+body = "Inter"
+mono = "JetBrains Mono"
+
+[text]
+size = 9.5

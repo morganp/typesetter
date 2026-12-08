@@ -1,0 +1,16 @@
+description = "Burnt orange and deep teal on soft sand. Serif throughout. Warm, editorial, good for long reading."
+template = "modern"
+
+[colors]
+ink = "#2a2320"
+accent = "#b5541c"
+accent2 = "#1c6b72"
+paper = "#f7f1e8"
+
+[fonts]
+heading = "DM Serif Display"
+body = "Source Serif 4"
+mono = "JetBrains Mono"
+
+[text]
+size = 10

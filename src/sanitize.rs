@@ -4,6 +4,8 @@
 //! - images are copied into the job root only if they resolve inside the
 //!   resource directory; anything else becomes a visible placeholder;
 //! - raw blocks and inlines of every format are removed;
+//! - fenced divs (`::: callout`) and GitHub alerts become calls to the theme's
+//!   components. Those calls are the only Typst this pass writes itself;
 //! - title, author and date overrides replace front matter.
 
 use crate::Options;
@@ -21,7 +23,7 @@ pub(crate) fn apply(
     job_root: &Path,
     opts: &Options,
     warnings: &mut Vec<String>,
-) -> Result<()> {
+) -> Result<Option<String>> {
     let resource_dir = match resource_dir {
         Some(dir) => Some(dir.canonicalize()?),
         None => None,
@@ -48,12 +50,49 @@ pub(crate) fn apply(
     }
     // Front matter values can hold inline markup, so they get the same pass.
     walk(meta, &mut ctx);
-    for (key, value) in [("title", &opts.title), ("author", &opts.author), ("date", &opts.date)] {
+    let overrides = [
+        ("title", &opts.title),
+        ("subtitle", &opts.subtitle),
+        ("author", &opts.author),
+        ("date", &opts.date),
+    ];
+    for (key, value) in overrides {
         if let Some(value) = value {
             meta[key] = json!({"t": "MetaString", "c": value});
         }
     }
-    Ok(())
+
+    // `cover-image` goes through the same checks as any other image.
+    let mut cover_image = None;
+    if let Some(target) = meta_text(&ast["meta"], "cover-image") {
+        match copy_image(&target, &mut ctx) {
+            Ok(relative) => cover_image = Some(relative),
+            Err(reason) => ctx.warnings.push(format!("cover image {target:?} skipped: {reason}")),
+        }
+    }
+    Ok(cover_image)
+}
+
+/// A front matter value as plain text.
+fn meta_text(meta: &Value, key: &str) -> Option<String> {
+    let value = meta.get(key)?;
+    let text = match value.get("c") {
+        Some(Value::String(s)) => s.clone(),
+        Some(other) => plain_text(other),
+        None => return None,
+    };
+    let text = text.trim().to_string();
+    (!text.is_empty()).then_some(text)
+}
+
+/// What the front matter asks for: a style name and whether to add a cover.
+pub(crate) fn front_matter(ast: &Value) -> (Option<String>, Option<bool>) {
+    let meta = &ast["meta"];
+    let cover = match meta.get("cover").and_then(|v| v.get("c")) {
+        Some(Value::Bool(b)) => Some(*b),
+        _ => None,
+    };
+    (meta_text(meta, "style"), cover)
 }
 
 struct Ctx<'a> {
@@ -85,6 +124,35 @@ fn walk(node: &mut Value, ctx: &mut Ctx) {
                 Some("CodeBlock") => {
                     if let Some(figure) = handle_diagram(map.get("c"), ctx) {
                         *node = figure;
+                    }
+                    return;
+                }
+                Some("Div") => {
+                    // Children first, so anything raw inside is already gone
+                    // before this pass adds its own component calls.
+                    if let Some(content) = map.get_mut("c") {
+                        walk(content, ctx);
+                    }
+                    if let Some(component) = component(map.get("c")) {
+                        *node = component;
+                    }
+                    return;
+                }
+                Some("BulletList") => {
+                    if let Some(content) = map.get_mut("c") {
+                        walk(content, ctx);
+                    }
+                    // A task list already shows a box per item. Drop the bullet beside it.
+                    let is_task = |item: &Value| {
+                        matches!(item[0]["c"][0]["c"].as_str(), Some("\u{2610}" | "\u{2612}"))
+                    };
+                    if map.get("c").and_then(Value::as_array).is_some_and(|items| !items.is_empty() && items.iter().all(is_task)) {
+                        let list = Value::Object(map.clone());
+                        *node = json!({"t": "Div", "c": [["", [], []], [
+                            typst_block("#[\n#set list(marker: [], body-indent: 0pt)".into()),
+                            list,
+                            typst_block("]".into()),
+                        ]]});
                     }
                     return;
                 }
@@ -146,6 +214,103 @@ fn handle_image(content: Option<&mut Value>, ctx: &mut Ctx) -> Option<Value> {
             Some(json!({"t": "Emph", "c": [{"t": "Str", "c": label}]}))
         }
     }
+}
+
+fn typst_block(code: String) -> Value {
+    json!({"t": "RawBlock", "c": ["typst", code]})
+}
+
+/// A Typst string literal. The text ends up inside `"..."` in generated
+/// markup, so quotes and backslashes must not be able to end it early.
+fn typst_string(text: &str) -> String {
+    let mut out = String::from("\"");
+    for ch in text.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            c if c.is_control() => out.push(' '),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+const CALLOUT_KINDS: [&str; 5] = ["note", "tip", "important", "warning", "caution"];
+
+/// Div content is `[[id, classes, attrs], blocks]`. A div whose class names a
+/// component becomes a call to the matching function in the theme, wrapped
+/// around the div's own (already sanitised) blocks.
+fn component(content: Option<&Value>) -> Option<Value> {
+    let content = content?;
+    let classes: Vec<&str> = content[0][1].as_array()?.iter().filter_map(Value::as_str).collect();
+    let attr = |key: &str| {
+        content[0][2].as_array()?.iter().find_map(|pair| {
+            (pair[0].as_str() == Some(key)).then(|| pair[1].as_str().map(str::to_string))?
+        })
+    };
+    let blocks = content[1].as_array()?.clone();
+    let has = |class: &str| classes.contains(&class);
+    let wrap = |open: String, inner: Vec<Value>, close: &str| {
+        let mut out = vec![typst_block(open)];
+        out.extend(inner);
+        out.push(typst_block(close.to_string()));
+        Some(json!({"t": "Div", "c": [["", [], []], out]}))
+    };
+
+    let kind = CALLOUT_KINDS.iter().copied().find(|k| has(k));
+    if kind.is_some() || has("callout") {
+        let kind = kind
+            .map(str::to_string)
+            .or_else(|| attr("kind").filter(|k| CALLOUT_KINDS.contains(&k.as_str())))
+            .unwrap_or_else(|| "note".to_string());
+        // GitHub alerts carry their heading as a nested `title` div. The theme writes its own.
+        let body: Vec<Value> = blocks
+            .into_iter()
+            .filter(|b| !(b["t"] == "Div" && b["c"][0][1].as_array().is_some_and(|c| c.iter().any(|x| x == "title"))))
+            .collect();
+        let title = attr("title").map_or("none".to_string(), |t| typst_string(&t));
+        return wrap(format!("#ts-callout(kind: {}, title: {title})[", typst_string(&kind)), body, "]");
+    }
+    if has("lead") {
+        return wrap("#ts-lead[".into(), blocks, "]");
+    }
+    if has("pullquote") {
+        let by = attr("by").map_or("none".to_string(), |t| typst_string(&t));
+        return wrap(format!("#ts-pullquote(by: {by})["), blocks, "]");
+    }
+    if has("pagebreak") {
+        return Some(typst_block("#pagebreak(weak: true)".into()));
+    }
+    if has("columns") || has("cards") {
+        // Columns: one cell per nested `column` div. Cards: one per list item.
+        let cells: Vec<Vec<Value>> = if has("cards") {
+            blocks
+                .iter()
+                .filter(|b| b["t"] == "BulletList" || b["t"] == "OrderedList")
+                .flat_map(|list| {
+                    let items = if list["t"] == "BulletList" { &list["c"] } else { &list["c"][1] };
+                    items.as_array().cloned().unwrap_or_default()
+                })
+                .filter_map(|item| item.as_array().cloned())
+                .collect()
+        } else {
+            blocks.into_iter().map(|b| vec![b]).collect()
+        };
+        if cells.is_empty() {
+            return None;
+        }
+        let name = if has("cards") { "ts-cards" } else { "ts-columns" };
+        let mut out = vec![typst_block(format!("#{name}("))];
+        for cell in cells {
+            out.push(typst_block("[".into()));
+            out.extend(cell);
+            out.push(typst_block("],".into()));
+        }
+        out.push(typst_block(")".into()));
+        return Some(json!({"t": "Div", "c": [["", [], []], out]}));
+    }
+    None
 }
 
 /// Code block content is `[[id, classes, attrs], text]`. If the first class

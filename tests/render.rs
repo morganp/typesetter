@@ -111,13 +111,13 @@ fn same_input_same_bytes() {
 #[test]
 fn options_change_the_output() {
     let opts = Options {
-        template: Template::Plain,
-        page: PageSize::Letter,
-        landscape: true,
+        template: Some(Template::Plain),
+        page: Some(PageSize::Letter),
+        landscape: Some(true),
         margin: Some("1in".into()),
         font_size: Some(12.0),
-        toc: true,
-        numbered: true,
+        toc: Some(true),
+        numbered: Some(true),
         title: Some("Override Title".into()),
         author: Some("Someone Else".into()),
         header: Some("{title} | {author}".into()),
@@ -277,4 +277,104 @@ fn missing_font_dir_falls_back() {
     let r = render("# Hello", None, &opts).unwrap();
     assert!(r.warnings.iter().any(|w| w.contains("typesetter fonts install")));
     assert!(text(&r.pdf).contains("Hello"));
+}
+
+fn styled_markdown() -> String {
+    std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/styled/report.md"),
+    )
+    .unwrap()
+}
+
+/// Plain markdown with `:::` blocks and a style name becomes a designed document.
+#[test]
+fn style_and_components() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/styled");
+    let md = styled_markdown();
+    // The document names its own style (aurora) and asks for a cover.
+    let r = render(&md, Some(&dir), &Options::default()).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert_eq!(r.pages, 3);
+    let fonts = pdf_fonts(&r.pdf);
+    assert!(fonts.contains("Fraunces") && fonts.contains("Inter"), "{fonts}");
+    let t = text(&r.pdf);
+    for needle in ["Decision needed", "Note", "SEARCH TEAM LEAD", "99.97%", "services shipped"] {
+        assert!(t.contains(needle), "missing {needle:?}");
+    }
+    // The fence markers themselves never reach the page.
+    assert!(!t.contains(":::") && !t.contains("[!NOTE]"));
+
+    // A style given by the caller beats the one in the document.
+    let journal = Options { style: Some("journal".into()), ..Options::default() };
+    let r = render(&md, Some(&dir), &journal).unwrap();
+    let fonts = pdf_fonts(&r.pdf);
+    assert!(fonts.contains("SourceSerif4") && !fonts.contains("Fraunces"), "{fonts}");
+
+    // And a single explicit option beats the style.
+    let no_cover = Options { cover: Some(false), ..Options::default() };
+    assert_eq!(render(&md, Some(&dir), &no_cover).unwrap().pages, 2);
+
+    // Same input, same bytes, with components and variable fonts in play.
+    let a = render(&md, Some(&dir), &Options::default()).unwrap();
+    let b = render(&md, Some(&dir), &Options::default()).unwrap();
+    assert!(a.pdf == b.pdf);
+}
+
+#[test]
+fn style_files_and_bad_style_names() {
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("acme.toml");
+    std::fs::write(
+        &file,
+        "description = \"Acme\"\ntemplate = \"modern\"\n[colors]\naccent = \"#0a7f5a\"\n[fonts]\nbody = \"IBM Plex Sans\"\nheading = \"Space Grotesk\"\n[layout]\ntoc = true\n",
+    )
+    .unwrap();
+    let opts = Options { style_file: Some(file), ..Options::default() };
+    let r = render("---\ntitle: T\n---\n\n# One\n\ntext\n", None, &opts).unwrap();
+    assert_eq!(r.pages, 2, "toc from the style adds a page");
+    assert!(pdf_fonts(&r.pdf).contains("SpaceGrotesk"));
+
+    // A caller naming a style that does not exist is an error.
+    let missing = Options { style: Some("nope".into()), ..Options::default() };
+    let err = render("# x", None, &missing).unwrap_err();
+    assert!(format!("{err:#}").contains("aurora"), "error should list the styles: {err:#}");
+
+    // A document naming one is only a warning, and it cannot name a path.
+    for name in ["nope", "../../etc/passwd", "/tmp/x.toml"] {
+        let md = format!("---\nstyle: \"{name}\"\n---\n\n# Hello\n");
+        let r = render(&md, None, &Options::default()).unwrap();
+        assert!(r.warnings.iter().any(|w| w.contains("front matter style ignored")), "{name}: {:?}", r.warnings);
+        assert!(text(&r.pdf).contains("Hello"));
+    }
+}
+
+/// Component attributes are text. They cannot break out into Typst code.
+#[test]
+fn component_attributes_cannot_inject_code() {
+    let tmp = tempfile::tempdir().unwrap();
+    std::fs::write(tmp.path().join("inside.txt"), "CANARY-INSIDE").unwrap();
+    let md = r##"# Probe
+
+::: {.callout title="x\"); #read(\"inside.txt\"); #(\""}
+body one
+:::
+
+::: {.callout kind="note\", title: read(\"inside.txt\"), x: \""}
+body two
+:::
+
+::: {.pullquote by="a\\"}
+body three
+:::
+
+::: cards
+- **1** #read("inside.txt")
+:::
+"##;
+    let r = render(md, Some(tmp.path()), &Options::default()).unwrap();
+    let t = text(&r.pdf);
+    assert!(!t.contains("CANARY"), "attribute text ran as code:\n{t}");
+    for needle in ["body one", "body two", "body three", "#read("] {
+        assert!(t.contains(needle), "missing {needle:?} in:\n{t}");
+    }
 }
