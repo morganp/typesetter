@@ -94,6 +94,10 @@
   // Tables: pandoc wraps them in figures, which must be allowed to break across pages.
   show figure: set block(breakable: true)
   show figure.where(kind: table): set figure.caption(position: top)
+  // Diagrams arrive as figures with an empty caption. Show no "Figure 1:" for those.
+  show figure.where(kind: image): it => {
+    if it.caption == none or it.caption.body in ([], [ ]) { align(center, it.body) } else { it }
+  }
   set table(
     stroke: (x, y) => (bottom: 0.4pt + luma(180)),
     inset: 5pt,

@@ -85,6 +85,16 @@ Consequences for the design:
 - D8: determinism comes from omitting the PDF creation date (`set document(date: none)`), not a pinned timestamp. Fonts are not bundled yet.
 - Pandoc runs twice (markdown to JSON AST, AST to Typst) so that Rust can sanitise the AST in between.
 
+## D10. Diagram blocks through external tools
+
+Requested by the user on 2026-12-08: mermaid, dot, wavedrom, fretdrom and drumdrom.
+
+- Fenced code blocks in those languages are rendered to SVG by each project's own CLI, then embedded as images. No renderer is reimplemented here.
+- Tools are optional. A missing tool or a failed diagram leaves the code block in place with a warning.
+- Mermaid output is SVG with HTML labels off and fixed seeds. PDF output from `mmdc` was tried first and dropped: it carries a timestamp, so documents were no longer byte-identical.
+- Graphviz restricted mode (`SERVER_NAME`, `GV_FILE_PATH`) is not usable: Graphviz 16 exits when `GV_FILE_PATH` is set. File references are caught by refusing SVG output that contains `<image>`.
+- Cost: Mermaid needs node and a headless Chrome. That is the dependency this project rejected as its main engine, now present as an optional extra. It goes to the PVE host only if Mermaid is wanted there.
+
 ## Open questions
 
 1. Font bundle: full Noto CJK is large. Decide between bundling it and falling back to system fonts for CJK.

@@ -7,6 +7,7 @@
 //! - title, author and date overrides replace front matter.
 
 use crate::Options;
+use crate::diagrams;
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::path::Path;
@@ -31,6 +32,9 @@ pub(crate) fn apply(
         resource_dir: resource_dir.as_deref(),
         img_dir: &img_dir,
         count: 0,
+        diagrams: 0,
+        job_root,
+        opts,
         raw_seen: false,
         warnings,
     };
@@ -56,6 +60,9 @@ struct Ctx<'a> {
     resource_dir: Option<&'a Path>,
     img_dir: &'a Path,
     count: usize,
+    diagrams: usize,
+    job_root: &'a Path,
+    opts: &'a Options,
     raw_seen: bool,
     warnings: &'a mut Vec<String>,
 }
@@ -72,6 +79,12 @@ fn walk(node: &mut Value, ctx: &mut Ctx) {
                 Some("Image") => {
                     if let Some(replacement) = handle_image(map.get_mut("c"), ctx) {
                         *node = replacement;
+                    }
+                    return;
+                }
+                Some("CodeBlock") => {
+                    if let Some(figure) = handle_diagram(map.get("c"), ctx) {
+                        *node = figure;
                     }
                     return;
                 }
@@ -131,6 +144,48 @@ fn handle_image(content: Option<&mut Value>, ctx: &mut Ctx) -> Option<Value> {
                 format!("[image not available: {alt}]")
             };
             Some(json!({"t": "Emph", "c": [{"t": "Str", "c": label}]}))
+        }
+    }
+}
+
+/// Code block content is `[[id, classes, attrs], text]`. If the first class
+/// names a diagram language, render it and return a figure holding the image.
+/// On any failure the code block is left as it is and a warning explains why.
+fn handle_diagram(content: Option<&Value>, ctx: &mut Ctx) -> Option<Value> {
+    if !ctx.opts.diagrams {
+        return None;
+    }
+    let content = content?;
+    let kind = diagrams::Kind::from_lang(content[0][1][0].as_str()?)?;
+    let source = content[1].as_str()?;
+    ctx.diagrams += 1;
+    let n = ctx.diagrams;
+    let work = ctx.job_root.join("diagrams").join(n.to_string());
+    let stem = ctx.img_dir.join(format!("d{n}"));
+    match diagrams::render(kind, source, &work, &stem, ctx.opts.timeout) {
+        Ok(ext) => {
+            let image = json!({"t": "Image", "c": [
+                ["", [], []],
+                [{"t": "Str", "c": format!("{} diagram", kind.name())}],
+                [format!("img/d{n}.{ext}"), ""]
+            ]});
+            Some(json!({"t": "Figure", "c": [
+                ["", [], []],
+                [null, []],
+                [{"t": "Plain", "c": [image]}]
+            ]}))
+        }
+        Err(reason) => {
+            // Tool errors quote the temporary source path. It means nothing to the caller.
+            let reason = reason
+                .replace(&format!("{}/", work.display()), "")
+                .replace("source.txt: ", "")
+                .replace("source.mmd: ", "");
+            ctx.warnings.push(format!(
+                "{} diagram {n} left as a code block: {reason}",
+                kind.name()
+            ));
+            None
         }
     }
 }

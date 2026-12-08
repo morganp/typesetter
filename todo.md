@@ -28,7 +28,14 @@ Plan follows `docs/decisions.md` (proposed 2026-12-08, awaiting confirmation).
 - [x] Commit and tag `v0.1.0`
 - [ ] `cargo install --path .`
 
-## v0.2.0: usable by other agents
+## v0.2.0: diagram blocks (tagged)
+- [x] Diagram blocks: mermaid, dot, wavedrom, fretdrom, drumdrom
+- [x] `examples/` with demo and diagram documents
+
+## v0.3.0: usable by other agents
+- [ ] Put `fretdrom` and `drumdrom` on PATH (`npm link` in each repo) or set the `TYPESETTER_*` variables where agents run
+- [ ] Per-block diagram options (drumdrom style, skins, width)
+- [ ] Render diagrams in parallel; Mermaid costs about 2 s each
 - [ ] Personal skill `~/.claude/skills/typesetter/SKILL.md`
 - [ ] Themes: `article`, `memo`; trusted `--template-file`
 - [ ] Report missing glyphs as warnings
@@ -37,16 +44,17 @@ Plan follows `docs/decisions.md` (proposed 2026-12-08, awaiting confirmation).
 - [ ] Vendored `mitex` package if pandoc math output falls short
 - [ ] Rerun timings on a quiet machine; update `docs/research.md`
 
-## v0.3.0: MCP
+## v0.4.0: MCP
 - [ ] `typesetter mcp` stdio server, one tool `render_pdf`
 - [ ] Register at user scope; test from a subagent in another project
 - [ ] Check how Claude Code handles the returned path versus a resource link
 
-## v0.4.0: MCP on the PVE host
+## v0.5.0: MCP on the PVE host
 - [ ] HTTP transport and auth
 - [ ] Inline markdown in, PDF bytes or URL out (no shared filesystem)
 - [ ] Decide how callers supply images
 - [ ] Linux build, container or VM with pandoc, typst and bundled fonts
+- [ ] Diagram tools on the host: graphviz, node, wavedrom-cli, fretdrom, drumdrom, and mmdc with a headless Chrome
 
 ## Later
 - [ ] Spike: comrak to Typst markup, embedded `typst` crate, drop pandoc

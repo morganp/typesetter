@@ -1,11 +1,12 @@
 //! Typesetter core: markdown plus options in, PDF bytes out.
 //!
 //! Pipeline: pandoc (gfm reader) to a JSON AST, sanitise the AST in Rust
-//! (images, raw blocks, metadata overrides), pandoc AST to Typst markup,
+//! (images, diagrams, raw blocks, metadata overrides), pandoc AST to Typst markup,
 //! then `typst compile` inside a throwaway job directory.
 //!
 //! This module knows nothing about the CLI or MCP. Wrappers stay thin.
 
+mod diagrams;
 mod options;
 mod process;
 mod sanitize;

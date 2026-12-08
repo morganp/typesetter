@@ -207,3 +207,32 @@ $$\text{#read("inside.txt")}$$
     let r = render("![fine](ok.png)", None, &Options::default()).unwrap();
     assert_eq!(r.warnings.len(), 1);
 }
+
+fn have(tool: &str) -> bool {
+    Command::new(tool).arg("--version").output().is_ok() || Command::new(tool).arg("-V").output().is_ok()
+}
+
+#[test]
+fn diagram_blocks() {
+    let md = "# D\n\n```dot\ndigraph { alpha -> beta }\n```\n\n```dot\ndigraph { broken ->\n```\n\n\
+              ```dot\ndigraph { a [image=\"/etc/passwd\"]; b [label=<<img src=\"/etc/hosts\"/>>] }\n```\n\n\
+              ```wavedrom\n{signal:[{name:\"clk\",wave:\"p...\"}]}\n```\n";
+    assert!(have("dot"), "graphviz must be installed to run this test");
+    let r = render(md, None, &Options::default()).unwrap();
+    let left: Vec<_> = r.warnings.iter().filter(|w| w.contains("left as a code block")).collect();
+    // The broken graph and the graph that references files both stay as code.
+    let expected = if have("wavedrom-cli") { 2 } else { 3 };
+    assert_eq!(left.len(), expected, "{:?}", r.warnings);
+    assert!(left.iter().all(|w| !w.contains("typesetter-")), "temp path leaked: {left:?}");
+    let t = text(&r.pdf);
+    assert!(t.contains("alpha") && t.contains("beta"));
+    assert!(t.contains("broken ->"), "failed diagram source is not shown");
+    assert!(!t.contains("Figure 1"), "empty caption is shown");
+    assert!(!t.contains("root:"));
+
+    // Switched off, every block is code and no tool runs.
+    let off = Options { diagrams: false, ..Options::default() };
+    let r = render(md, None, &off).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert!(text(&r.pdf).contains("digraph { alpha -> beta }"));
+}

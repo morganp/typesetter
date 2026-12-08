@@ -39,6 +39,9 @@ pub struct Options {
     /// split by `|`. An empty string turns the band off.
     pub header: Option<String>,
     pub footer: Option<String>,
+    /// Render fenced `mermaid`, `dot`, `wavedrom`, `fretdrom` and `drumdrom`
+    /// blocks as diagrams. When off they stay as code blocks.
+    pub diagrams: bool,
     /// Per subprocess.
     pub timeout: Duration,
     pub max_input_bytes: usize,
@@ -62,6 +65,7 @@ impl Default for Options {
             date: None,
             header: None,
             footer: None,
+            diagrams: true,
             timeout: Duration::from_secs(60),
             max_input_bytes: 5 * 1024 * 1024,
         }

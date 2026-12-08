@@ -4,16 +4,17 @@ PDF generation utility for other agents. An agent sends markdown (or a suggested
 
 ## Status
 
-v0.1 built 2026-12-08: Rust CLI, Typst engine, pandoc front end. Tests pass. Tagged `v0.1.0`.
+Built 2026-12-08: Rust CLI, Typst engine, pandoc front end, diagram blocks. Tests pass. Latest tag `v0.2.0`.
 
 - Evidence: `docs/research.md`. Decisions: `docs/decisions.md`. Plan: `todo.md`. Usage: `README.md`.
-- Next: personal skill (v0.2), stdio MCP server (v0.3), then the MCP server moves to the PVE host (v0.4, no shared filesystem with callers).
+- Next: personal skill and bundled fonts (v0.3), stdio MCP server (v0.4), then the MCP server moves to the PVE host (v0.5, no shared filesystem with callers).
 - The "Open decisions" list below is the original brief. `docs/decisions.md` supersedes it.
 
 ## Code map
 
 - `src/lib.rs`: `render(markdown, resource_dir, options) -> Rendered`. The pipeline. No CLI or MCP concerns.
 - `src/sanitize.rs`: rewrites the pandoc JSON AST. All untrusted-input rules live here.
+- `src/diagrams.rs`: fenced diagram blocks (mermaid, dot, wavedrom, fretdrom, drumdrom) rendered by external CLIs. fretdrom and drumdrom live in `~/code/music-software/`; they are not on PATH, so set `TYPESETTER_FRETDROM` and `TYPESETTER_DRUMDROM` to their `bin/cli.js` when testing.
 - `src/options.rs`: `Options`, validation, mapping to `typst --input` values.
 - `src/process.rs`: subprocess runner with timeout.
 - `src/main.rs`: clap CLI. Thin.

@@ -85,7 +85,10 @@ struct RenderArgs {
     /// Running footer, same format as --header.
     #[arg(long)]
     footer: Option<String>,
-    /// Seconds allowed for each pandoc or typst run.
+    /// Leave mermaid, dot, wavedrom, fretdrom and drumdrom blocks as code.
+    #[arg(long)]
+    no_diagrams: bool,
+    /// Seconds allowed for each pandoc, typst or diagram tool run.
     #[arg(long, default_value_t = 60)]
     timeout: u64,
 }
@@ -148,6 +151,7 @@ fn render(args: RenderArgs) -> Result<()> {
         date: args.date,
         header: args.header,
         footer: args.footer,
+        diagrams: !args.no_diagrams,
         timeout: Duration::from_secs(args.timeout),
         ..Options::default()
     };

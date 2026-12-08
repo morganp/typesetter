@@ -52,6 +52,27 @@ Header and footer strings take `{page}`, `{pages}`, `{title}`, `{author}` and `{
 
 GitHub flavoured markdown plus YAML front matter (`title`, `author`, `date`), footnotes, definition lists, task lists and `$...$` / `$$...$$` math. Code blocks are syntax highlighted.
 
+### Diagrams
+
+Fenced code blocks in these languages are drawn as diagrams. Each needs its tool installed.
+
+| Fence language | Tool | Found as | Override |
+|---|---|---|---|
+| `mermaid` | Mermaid CLI | `mmdc` | `TYPESETTER_MMDC` |
+| `dot`, `graphviz` | Graphviz | `dot` | `TYPESETTER_DOT` |
+| `wavedrom` | wavedrom-cli | `wavedrom-cli` | `TYPESETTER_WAVEDROM` |
+| `fretdrom` | fretdrom | `fretdrom` | `TYPESETTER_FRETDROM` |
+| `drumdrom` | drumdrom | `drumdrom` | `TYPESETTER_DRUMDROM` |
+
+- Tools are looked up on PATH. Set the override variable to the full path of an executable that is not on PATH, for example `TYPESETTER_FRETDROM=~/code/music-software/fretdrom/bin/cli.js`.
+- A diagram that fails, or whose tool is missing, stays as a code block and adds a warning. The rest of the document still renders.
+- `drumdrom` draws the percussion staff, and falls back to the lane chart when the staff cannot be drawn.
+- Use the fence language itself: a block opened with `json5 drumdrom` is seen as `json5` and stays as code.
+- Mermaid starts a headless browser, which adds about 2 s per diagram. The others take about 0.2 s.
+- `--no-diagrams` leaves every block as code.
+
+See `examples/diagrams.md`.
+
 ## Untrusted input
 
 Markdown is treated as untrusted.
@@ -59,10 +80,11 @@ Markdown is treated as untrusted.
 - Images load only from the resource directory, after symlinks and `..` are resolved. Remote URLs, other paths and non-image files become a `[image not available]` placeholder and a warning.
 - Raw HTML is not rendered. Its text is kept and its markup dropped.
 - Typst code in the markdown is printed as text, never run.
+- Diagram tools parse data and do not evaluate code. Their SVG output is refused if it embeds an external image, script or HTML. Mermaid runs in a headless browser with network lookups blocked; that is still the largest attack surface here, so use `--no-diagrams` for input you trust least.
 - Each render compiles in its own temporary directory, which is the only place Typst may read.
 - Input is capped at 5 MB and each subprocess has a timeout.
 
-## Known limits (0.1.0)
+## Known limits (0.2.0)
 
 - Fallback fonts for CJK, symbols and emoji are system fonts, so output is identical across runs on one machine but not yet across machines.
 - Missing glyphs are not reported.
