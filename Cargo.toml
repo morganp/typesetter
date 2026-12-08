@@ -1,6 +1,10 @@
 [package]
 name = "typesetter"
 version = "0.5.0"
+description = "Render markdown to designed PDFs: CLI, agent skill and MCP server on Typst"
+license = "MIT"
+repository = "https://github.com/morganp/typesetter"
+readme = "README.md"
 edition = "2024"
 
 [dependencies]

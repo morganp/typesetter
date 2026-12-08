@@ -42,8 +42,8 @@ Register it with Claude Code for every project on this machine:
 
 ```bash
 claude mcp add --scope user typesetter \
-  --env TYPESETTER_FRETDROM=$HOME/code/music-software/fretdrom/bin/cli.js \
-  --env TYPESETTER_DRUMDROM=$HOME/code/music-software/drumdrom/bin/cli.js \
+  --env TYPESETTER_FRETDROM=/path/to/fretdrom/bin/cli.js \
+  --env TYPESETTER_DRUMDROM=/path/to/drumdrom/bin/cli.js \
   -- ~/.local/bin/typesetter mcp
 ```
 
@@ -190,10 +190,10 @@ Fenced code blocks in these languages are drawn as diagrams. Each needs its tool
 | `mermaid` | Mermaid CLI | `mmdc` | `TYPESETTER_MMDC` |
 | `dot`, `graphviz` | Graphviz | `dot` | `TYPESETTER_DOT` |
 | `wavedrom` | wavedrom-cli | `wavedrom-cli` | `TYPESETTER_WAVEDROM` |
-| `fretdrom` | fretdrom | `fretdrom` | `TYPESETTER_FRETDROM` |
-| `drumdrom` | drumdrom | `drumdrom` | `TYPESETTER_DRUMDROM` |
+| `fretdrom` | [fretdrom](https://github.com/morganp/fretdrom) | `fretdrom` | `TYPESETTER_FRETDROM` |
+| `drumdrom` | [drumdrom](https://github.com/morganp/drumdrom) | `drumdrom` | `TYPESETTER_DRUMDROM` |
 
-- Tools are looked up on PATH. Set the override variable to the full path of an executable that is not on PATH, for example `TYPESETTER_FRETDROM=~/code/music-software/fretdrom/bin/cli.js`.
+- Tools are looked up on PATH. Set the override variable to the full path of an executable that is not on PATH, for example `TYPESETTER_FRETDROM=/path/to/fretdrom/bin/cli.js`.
 - A diagram that fails, or whose tool is missing, stays as a code block and adds a warning. The rest of the document still renders.
 - `drumdrom` draws the percussion staff, and falls back to the lane chart when the staff cannot be drawn.
 - Use the fence language itself: a block opened with `json5 drumdrom` is seen as `json5` and stays as code.
@@ -229,3 +229,7 @@ cargo test
 ```
 
 `assets/theme.typ` is the theme and `assets/template.typ` the pandoc template. Both are compiled into the binary.
+
+## License
+
+MIT. See `LICENSE`. Bundled fonts are downloaded separately and carry the SIL Open Font License.
