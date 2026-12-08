@@ -82,7 +82,8 @@ Consequences for the design:
 - D6: no default output directory. Output defaults to the input path with a `.pdf` extension; `-o` is required with stdin.
 - D5: templates are `report` and `plain`. No `--template-file` yet.
 - D7: raw HTML keeps its text (tags stripped) rather than being dropped whole, with a warning. `<br>` becomes a line break.
-- D8: determinism comes from omitting the PDF creation date (`set document(date: none)`), not a pinned timestamp. Fonts are not bundled yet.
+- D8: determinism comes from omitting the PDF creation date (`set document(date: none)`), not a pinned timestamp.
+- D8, fonts (v0.3): a fixed set of Noto fonts, downloaded once by `typesetter fonts install` into the XDG data directory and verified by SHA-256. Not in the repository or the binary: 42 MB is too much for either. CJK is bundled (JP, KR, SC, regular and bold) rather than left to the system. Renders pass `--ignore-system-fonts` unless `--system-fonts` is given. Font names inside SVG are rewritten to the bundled families, because Typst does not map `sans-serif` or `Helvetica` to anything when system fonts are off.
 - Pandoc runs twice (markdown to JSON AST, AST to Typst) so that Rust can sanitise the AST in between.
 
 ## D10. Diagram blocks through external tools
@@ -97,5 +98,4 @@ Requested by the user on 2026-12-08: mermaid, dot, wavedrom, fretdrom and drumdr
 
 ## Open questions
 
-1. Font bundle: full Noto CJK is large. Decide between bundling it and falling back to system fonts for CJK.
-2. Hosting details for D9: transport, auth, how PDFs get back to the caller.
+1. Hosting details for D9: transport, auth, how PDFs get back to the caller.

@@ -7,9 +7,11 @@
 //! This module knows nothing about the CLI or MCP. Wrappers stay thin.
 
 mod diagrams;
+pub mod fonts;
 mod options;
 mod process;
 mod sanitize;
+mod svg;
 
 pub use options::{Options, PageSize, Template};
 
@@ -55,6 +57,18 @@ pub fn render(markdown: &str, resource_dir: Option<&Path>, opts: &Options) -> Re
     let root = job.path();
     let mut warnings = Vec::new();
 
+    // Bundled fonts make output the same on every machine. Without them the
+    // render still works, on whatever fonts this machine has.
+    let font_dir = opts.font_dir.clone().or_else(fonts::default_dir);
+    let bundled = font_dir.as_deref().filter(|dir| fonts::is_installed(dir));
+    if bundled.is_none() {
+        warnings.push(
+            "bundled fonts are not installed, so system fonts were used and output may differ \
+             between machines. Run `typesetter fonts install`"
+                .to_string(),
+        );
+    }
+
     // 1. Markdown to pandoc JSON AST. Pandoc reads stdin only.
     let ast = process::run(
         Command::new("pandoc").args(["--sandbox", "-f", READER, "-t", "json"]),
@@ -68,6 +82,18 @@ pub fn render(markdown: &str, resource_dir: Option<&Path>, opts: &Options) -> Re
     // 2. Sanitise: copy allowed images into the job root, drop raw nodes,
     //    apply title/author/date overrides.
     sanitize::apply(&mut ast, resource_dir, root, opts, &mut warnings)?;
+
+    // SVG images and diagrams name fonts that are not in the bundled set.
+    if bundled.is_some() && !opts.system_fonts {
+        for entry in std::fs::read_dir(root.join("img"))? {
+            let path = entry?.path();
+            if path.extension().is_some_and(|e| e == "svg")
+                && let Ok(text) = std::fs::read_to_string(&path)
+            {
+                std::fs::write(&path, svg::rewrite_fonts(&text))?;
+            }
+        }
+    }
 
     // 3. AST to Typst markup with our template.
     std::fs::write(root.join("theme.typ"), THEME)?;
@@ -97,16 +123,28 @@ pub fn render(markdown: &str, resource_dir: Option<&Path>, opts: &Options) -> Re
         .arg("--package-cache-path")
         .arg(&packages)
         .args(["--diagnostic-format", "short"]);
-    for (key, value) in opts.typst_inputs() {
+    if let Some(dir) = bundled {
+        cmd.arg("--font-path").arg(dir);
+        if !opts.system_fonts {
+            cmd.arg("--ignore-system-fonts");
+        }
+    }
+    for (key, value) in opts.typst_inputs(bundled.is_some()) {
         cmd.arg("--input").arg(format!("{key}={value}"));
     }
     cmd.arg(root.join("main.typ")).arg(root.join("out.pdf"));
     let out = process::run(&mut cmd, b"", opts.timeout).context("typst compile")?;
     for line in String::from_utf8_lossy(&out.stderr).lines() {
         if let Some(pos) = line.find("warning: ") {
-            let msg = &line[pos + "warning: ".len()..];
-            if !warnings.iter().any(|w| w == msg) {
-                warnings.push(msg.to_string());
+            let mut msg = line[pos + "warning: ".len()..].to_string();
+            if msg.starts_with("unknown font family") && bundled.is_some() && !opts.system_fonts {
+                msg.push_str(
+                    " (not in the bundled set: Libertinus Serif, Noto Sans, New Computer Modern, \
+                     DejaVu Sans Mono. Pass --system-fonts to use a font installed on this machine)",
+                );
+            }
+            if !warnings.contains(&msg) {
+                warnings.push(msg);
             }
         }
     }

@@ -1,4 +1,5 @@
 use anyhow::{Result, bail};
+use std::path::PathBuf;
 use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,6 +43,11 @@ pub struct Options {
     /// Render fenced `mermaid`, `dot`, `wavedrom`, `fretdrom` and `drumdrom`
     /// blocks as diagrams. When off they stay as code blocks.
     pub diagrams: bool,
+    /// Directory holding the bundled fonts. `None` uses `fonts::default_dir()`.
+    pub font_dir: Option<PathBuf>,
+    /// Also search fonts installed on this machine. Needed for a `font` that
+    /// is not in the bundled set. Output then depends on the machine.
+    pub system_fonts: bool,
     /// Per subprocess.
     pub timeout: Duration,
     pub max_input_bytes: usize,
@@ -66,20 +72,20 @@ impl Default for Options {
             header: None,
             footer: None,
             diagrams: true,
+            font_dir: None,
+            system_fonts: false,
             timeout: Duration::from_secs(60),
             max_input_bytes: 5 * 1024 * 1024,
         }
     }
 }
 
-/// Fonts tried after the body font for scripts and symbols it lacks.
-/// System fonts for now, so output differs between macOS and Linux until
-/// fonts are bundled.
+/// Fallback families when the bundled fonts are not installed.
 #[cfg(target_os = "macos")]
-const FALLBACK_FONTS: &str =
+const SYSTEM_FALLBACK: &str =
     "Hiragino Mincho ProN,Apple SD Gothic Neo,Songti SC,Apple Symbols,Apple Color Emoji";
 #[cfg(not(target_os = "macos"))]
-const FALLBACK_FONTS: &str =
+const SYSTEM_FALLBACK: &str =
     "Noto Serif CJK JP,Noto Sans CJK KR,Noto Sans CJK SC,Noto Sans Symbols 2,Noto Color Emoji";
 
 impl Options {
@@ -112,7 +118,8 @@ impl Options {
     }
 
     /// Key/value pairs for `typst compile --input`.
-    pub(crate) fn typst_inputs(&self) -> Vec<(&'static str, String)> {
+    pub(crate) fn typst_inputs(&self, bundled: bool) -> Vec<(&'static str, String)> {
+        let fallback = if bundled { crate::fonts::BUNDLED_FALLBACK } else { SYSTEM_FALLBACK };
         let mut v = vec![
             (
                 "template",
@@ -133,7 +140,7 @@ impl Options {
             ("landscape", self.landscape.to_string()),
             ("toc", self.toc.to_string()),
             ("numbered", self.numbered.to_string()),
-            ("fallback-fonts", FALLBACK_FONTS.to_string()),
+            ("fallback-fonts", fallback.to_string()),
         ];
         if let Some(m) = &self.margin {
             // validate() has already accepted it.

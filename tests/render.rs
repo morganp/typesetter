@@ -236,3 +236,45 @@ fn diagram_blocks() {
     assert!(r.warnings.is_empty(), "{:?}", r.warnings);
     assert!(text(&r.pdf).contains("digraph { alpha -> beta }"));
 }
+
+fn pdf_fonts(pdf: &[u8]) -> String {
+    tool("pdffonts", pdf, &[])
+}
+
+/// With the bundled fonts installed, nothing comes from the system.
+#[test]
+fn bundled_fonts_only() {
+    let dir = typesetter::fonts::default_dir().unwrap();
+    assert!(
+        typesetter::fonts::is_installed(&dir),
+        "run `typesetter fonts install` before the tests"
+    );
+    let r = render_fixture("04-mixed.md", &Options::default());
+    let fonts = pdf_fonts(&r.pdf);
+    for family in ["LibertinusSerif", "NotoSansJP", "NotoSansKR", "NotoSansSymbols2", "NotoColorEmoji"] {
+        assert!(fonts.contains(family), "{family} not used:\n{fonts}");
+    }
+    for system in ["Hiragino", "Apple", "Helvetica", "Songti", "PingFang"] {
+        assert!(!fonts.contains(system), "system font {system} used:\n{fonts}");
+    }
+
+    // A font outside the bundled set is reported, and allowed with system_fonts.
+    let other = Options { font: Some("No Such Font 123".into()), ..Options::default() };
+    let r = render("text", None, &other).unwrap();
+    assert!(r.warnings.iter().any(|w| w.contains("unknown font family") && w.contains("--system-fonts")));
+
+    let sans = Options { font: Some("Noto Sans".into()), ..Options::default() };
+    let r = render("text **bold** *italic*", None, &sans).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    assert!(pdf_fonts(&r.pdf).contains("NotoSans-Bold"));
+}
+
+/// Without the bundled fonts the render still works and says so.
+#[test]
+fn missing_font_dir_falls_back() {
+    let empty = tempfile::tempdir().unwrap();
+    let opts = Options { font_dir: Some(empty.path().to_path_buf()), ..Options::default() };
+    let r = render("# Hello", None, &opts).unwrap();
+    assert!(r.warnings.iter().any(|w| w.contains("typesetter fonts install")));
+    assert!(text(&r.pdf).contains("Hello"));
+}

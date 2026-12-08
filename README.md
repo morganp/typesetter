@@ -8,7 +8,14 @@ Engine: [Typst](https://typst.app), with pandoc as the markdown front end. See `
 
 ```bash
 brew install typst pandoc
-cargo install --path .
+cargo install --path . --root ~/.local   # puts typesetter in ~/.local/bin
+typesetter fonts install                 # one-off, about 42 MB
+```
+
+To let Claude Code agents on this machine use it, install the skill:
+
+```bash
+mkdir -p ~/.claude/skills/typesetter && cp skill/SKILL.md ~/.claude/skills/typesetter/
 ```
 
 Tests also need `poppler` (`pdftotext`, `pdfinfo`, `pdfimages`).
@@ -35,8 +42,10 @@ cat notes.md | typesetter render - -o notes.pdf
 | `--page a4\|letter` | Paper size | `a4` |
 | `--landscape` | Landscape orientation | off |
 | `--margin 20mm` | Page margin: `mm`, `cm`, `in` or `pt` | about 22mm |
-| `--font NAME` | Body font family (must be installed) | Libertinus Serif |
+| `--font NAME` | Body font family, see Fonts | Libertinus Serif |
 | `--mono-font NAME` | Code font family | DejaVu Sans Mono |
+| `--system-fonts` | Also use fonts installed on this machine | off |
+| `--font-dir DIR` | Where the bundled fonts are | see Fonts |
 | `--font-size 11` | Body size in points | 10.5 |
 | `--accent '#1c6b72'` | Heading and link colour | teal |
 | `--toc` | Table of contents | off |
@@ -51,6 +60,27 @@ Header and footer strings take `{page}`, `{pages}`, `{title}`, `{author}` and `{
 ### Markdown supported
 
 GitHub flavoured markdown plus YAML front matter (`title`, `author`, `date`), footnotes, definition lists, task lists and `$...$` / `$$...$$` math. Code blocks are syntax highlighted.
+
+### Fonts
+
+Renders use a fixed font set and ignore the fonts installed on the machine, so the same markdown gives the same PDF on macOS and Linux.
+
+| Family | Use | Source |
+|---|---|---|
+| Libertinus Serif | default body | inside Typst |
+| Noto Sans | sans body (`--font "Noto Sans"`) | downloaded |
+| New Computer Modern | LaTeX look, and math | inside Typst |
+| DejaVu Sans Mono | code | inside Typst |
+| Noto Sans JP, KR, SC | CJK fallback | downloaded |
+| Noto Sans Symbols 2 | symbol fallback | downloaded |
+| Noto Color Emoji | emoji | downloaded |
+
+- `typesetter fonts install` downloads the seven Noto families (12 files, about 42 MB) from pinned commits and checks each file's SHA-256. `typesetter fonts status` shows where they are and what is missing.
+- Location: `$TYPESETTER_FONT_DIR`, else `$XDG_DATA_HOME/typesetter/fonts`, else `~/.local/share/typesetter/fonts`.
+- Rendering never downloads anything. If the fonts are not installed, the render falls back to system fonts and says so in `warnings`.
+- A font outside this set needs `--system-fonts`, and the output then depends on the machine.
+- Text inside SVG images and diagrams is switched to the bundled sans, serif or mono family of the same kind.
+- Han characters shared between Chinese and Japanese take their Japanese shapes.
 
 ### Diagrams
 
@@ -84,9 +114,10 @@ Markdown is treated as untrusted.
 - Each render compiles in its own temporary directory, which is the only place Typst may read.
 - Input is capped at 5 MB and each subprocess has a timeout.
 
-## Known limits (0.2.0)
+## Known limits (0.3.0)
 
-- Fallback fonts for CJK, symbols and emoji are system fonts, so output is identical across runs on one machine but not yet across machines.
+- Identical output across machines is by design (fixed fonts) but has only been run on macOS so far.
+- Diagram tools lay out labels using their own fonts, then the text is set in the bundled font, so a label can sit slightly off centre or run close to its box.
 - Missing glyphs are not reported.
 - Wide tables fit the page by wrapping, which can leave narrow columns. Try `--landscape`.
 - No custom templates yet.
@@ -94,6 +125,7 @@ Markdown is treated as untrusted.
 ## Develop
 
 ```bash
+typesetter fonts install   # the tests expect the bundled fonts
 cargo test
 ```
 

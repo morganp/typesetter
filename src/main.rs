@@ -15,7 +15,24 @@ struct Cli {
 #[derive(Subcommand)]
 enum Cmd {
     /// Render a markdown file to PDF and print a JSON result on stdout.
-    Render(RenderArgs),
+    Render(Box<RenderArgs>),
+    /// Manage the bundled fonts (about 42 MB, downloaded once).
+    Fonts {
+        #[command(subcommand)]
+        action: FontsCmd,
+    },
+}
+
+#[derive(Subcommand)]
+enum FontsCmd {
+    /// Download missing fonts and verify their checksums.
+    Install {
+        /// Target directory. Defaults to the standard font directory.
+        #[arg(long)]
+        dir: Option<PathBuf>,
+    },
+    /// Show where the fonts are expected and whether they are complete.
+    Status,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -51,9 +68,16 @@ struct RenderArgs {
     /// Page margin, for example 20mm, 2cm, 1in or 72pt.
     #[arg(long)]
     margin: Option<String>,
-    /// Body font family.
+    /// Body font family. Bundled: Libertinus Serif (default), Noto Sans,
+    /// New Computer Modern. Anything else needs --system-fonts.
     #[arg(long)]
     font: Option<String>,
+    /// Also use fonts installed on this machine.
+    #[arg(long)]
+    system_fonts: bool,
+    /// Directory holding the bundled fonts.
+    #[arg(long)]
+    font_dir: Option<PathBuf>,
     /// Code font family.
     #[arg(long)]
     mono_font: Option<String>,
@@ -96,12 +120,44 @@ struct RenderArgs {
 fn main() {
     let cli = Cli::parse();
     let result = match cli.command {
-        Cmd::Render(args) => render(args),
+        Cmd::Render(args) => render(*args),
+        Cmd::Fonts { action } => fonts(action),
     };
     if let Err(err) = result {
         eprintln!("error: {err:#}");
         std::process::exit(1);
     }
+}
+
+fn fonts(action: FontsCmd) -> Result<()> {
+    use typesetter::fonts;
+    let default = || fonts::default_dir().context("no home directory; set TYPESETTER_FONT_DIR");
+    match action {
+        FontsCmd::Install { dir } => {
+            let dir = match dir {
+                Some(dir) => dir,
+                None => default()?,
+            };
+            let fetched = fonts::install(&dir)?;
+            println!(
+                "{}",
+                serde_json::json!({"dir": dir, "downloaded": fetched, "complete": fonts::is_installed(&dir)})
+            );
+        }
+        FontsCmd::Status => {
+            let dir = default()?;
+            println!(
+                "{}",
+                serde_json::json!({
+                    "dir": dir,
+                    "complete": fonts::is_installed(&dir),
+                    "missing": fonts::missing(&dir),
+                    "families": fonts::BUNDLED_FAMILIES,
+                })
+            );
+        }
+    }
+    Ok(())
 }
 
 fn render(args: RenderArgs) -> Result<()> {
@@ -152,6 +208,8 @@ fn render(args: RenderArgs) -> Result<()> {
         header: args.header,
         footer: args.footer,
         diagrams: !args.no_diagrams,
+        font_dir: args.font_dir,
+        system_fonts: args.system_fonts,
         timeout: Duration::from_secs(args.timeout),
         ..Options::default()
     };

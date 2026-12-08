@@ -12,7 +12,7 @@ Plan follows `docs/decisions.md` (proposed 2026-12-08, awaiting confirmation).
 ## Decided
 - [x] Rust and Typst (user, 2026-12-08)
 - [x] MCP server to move to the PVE host after local checks (see D9 in `docs/decisions.md`)
-- [ ] Font bundle scope (CJK bundled or system fallback)
+- [x] Font bundle scope: CJK bundled, downloaded on install, not in the repository
 
 ## v0.1.0: CLI renders markdown to PDF (tagged)
 - [x] `git init`, `.gitignore`, cargo project
@@ -32,15 +32,20 @@ Plan follows `docs/decisions.md` (proposed 2026-12-08, awaiting confirmation).
 - [x] Diagram blocks: mermaid, dot, wavedrom, fretdrom, drumdrom
 - [x] `examples/` with demo and diagram documents
 
-## v0.3.0: usable by other agents
+## v0.3.0: usable by other agents (tagged)
+- [x] Bundled fonts: `typesetter fonts install`, `--ignore-system-fonts` by default, `--system-fonts` to opt out
+- [x] SVG font names rewritten to bundled families
+- [x] Skill in `skill/SKILL.md`, installed to `~/.claude/skills/typesetter/`
+- [x] Binary installed to `~/.local/bin`
 - [ ] Put `fretdrom` and `drumdrom` on PATH (`npm link` in each repo) or set the `TYPESETTER_*` variables where agents run
 - [ ] Per-block diagram options (drumdrom style, skins, width)
 - [ ] Render diagrams in parallel; Mermaid costs about 2 s each
-- [ ] Personal skill `~/.claude/skills/typesetter/SKILL.md`
 - [ ] Themes: `article`, `memo`; trusted `--template-file`
+- [x] Skill tested by a fresh agent on rough notes: found and used it, one page PDF, no warnings
+- [ ] Task list items show a bullet and a checkbox; drop the bullet
+- [ ] Skill description competes with the built-in `pdf` skill, which the test agent loaded first
 - [ ] Report missing glyphs as warnings
 - [ ] Better column widths for wide tables
-- [ ] Bundled fonts and `--ignore-system-fonts` (needed before the PVE move)
 - [ ] Vendored `mitex` package if pandoc math output falls short
 - [ ] Rerun timings on a quiet machine; update `docs/research.md`
 
